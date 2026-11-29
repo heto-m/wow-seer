@@ -23,6 +23,7 @@ test("luaValue", () => {
   assert.equal(game.luaValue('a"b\\'), '"a\\034b\\092"');
   assert.equal(game.luaValue("ñ"), '"\\195\\177"');
   assert.equal(game.luaValue([true, null, 1.5, 1e-5, 0.1]), "{true,nil,1.5,1e-05,0.1}");
+  assert.equal(game.luaValue({ item: NaN, n: Infinity }), '{["item"]=nil,["n"]=nil}');
 });
 
 test("savedState", () => {

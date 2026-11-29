@@ -272,7 +272,7 @@ const EXTRA_TOOLS = [
   },
   {
     name: "get_item",
-    description: "The in-game tooltip of any item by ID (the game client must know the item).",
+    description: "The in-game tooltip of any item by ID (the game client must know the item). A name works only for items the player has equipped or in the bags or bank.",
     inputSchema: schema({ item_id: INT, timeout_seconds: TIMEOUT }, ["item_id"]),
   },
   {
@@ -389,6 +389,19 @@ function safe(fn: () => string): string {
   }
 }
 
+function resolveItem(state: State, raw: unknown): number | Data {
+  const n = typeof raw === "string" && raw.trim() === "" ? NaN : Number(raw);
+  if (Number.isInteger(n) && n > 0 && n < 2 ** 31) return n;
+  if (typeof raw === "string" && raw.trim()) {
+    const found = views.findItem(gather(state, ["equipment", "bags", "bank"]).data, raw.trim());
+    const ids = [...new Set(found.rows.map((r: any[]) => r[found.cols.indexOf("id")]))];
+    if (ids.length === 1) return ids[0] as number;
+    if (ids.length > 1) return { error: `"${raw.trim()}" matches several items: give one item_id`, matches: found };
+    return { error: `no item named "${raw.trim()}" is equipped or in the bags or bank: give a numeric item_id` };
+  }
+  return { error: "item_id must be a positive whole number" };
+}
+
 export async function callTool(state: State, name: string, args: Args): Promise<any> {
   const tool = TOOLS.find((t) => t.name === name);
   if (tool) {
@@ -396,9 +409,11 @@ export async function callTool(state: State, name: string, args: Args): Promise<
     const { data, meta } = gather(state, sections);
     return { ...(tool.view(data, args) || {}), ...meta };
   }
-  const timeout = Number(args.timeout_seconds ?? 30);
+  const asked = Number(args.timeout_seconds ?? 30);
+  const timeout = Number.isFinite(asked) && asked > 0 ? asked : 30;
   if (name === "get_item" || name === "compare_item") {
-    const itemId = Math.trunc(Number(args.item_id));
+    const itemId = resolveItem(state, args.item_id);
+    if (typeof itemId !== "number") return itemId;
     const names = ["items", "bags", "bank", ...(name === "compare_item" ? ["equipment"] : [])];
     let { data, meta } = gather(state, names);
     let item = views.candidate(data, itemId);

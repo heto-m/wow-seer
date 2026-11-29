@@ -143,7 +143,8 @@ const PLAIN = /^[A-Za-z0-9 _\-.:]$/;
 
 export function luaValue(v: unknown): string {
   if (typeof v === "boolean") return v ? "true" : "false";
-  if (typeof v === "number") return Number.isInteger(v) ? String(v) : pyFloat(v);
+  // NaN or Infinity would be a Lua syntax error, and every slot shares the body.
+  if (typeof v === "number") return !Number.isFinite(v) ? "nil" : Number.isInteger(v) ? String(v) : pyFloat(v);
   if (typeof v === "string") {
     let out = '"';
     for (const b of Buffer.from(v, "utf8")) {

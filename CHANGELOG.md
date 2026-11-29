@@ -4,6 +4,7 @@
 
 - New integration: Cheap Upgrades. `get_upgrades` lists the best auction house upgrades per slot from its last scan, with price, gain over what you wear and the usual price. `get_prices` also gives the usual price over its last 14 days of scans.
 - Fixed Seer no longer sending changes about 3 minutes after all request slots were used. It now keeps sending until the next `/reload`.
+- Fixed `get_item` and `compare_item` with an item name instead of an ID: the server wrote an invalid request that the game could not read until the server restarted. Names now work for items you have equipped or in your bags or bank, and anything else gets a clear error.
 
 ## 0.6.0
 

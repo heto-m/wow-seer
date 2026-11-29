@@ -185,3 +185,23 @@ test("multi-section tools give each section's age", async () => {
   const one = await ask({ id: 41, method: "tools/call", params: { _meta: MODERN, name: "get_equipment", arguments: {} } }, state);
   assert.equal(typeof JSON.parse(one.result.content[0].text).age_seconds, "number");
 });
+
+test("get_item checks item_id and resolves names the player has", async () => {
+  const state = new State();
+  state.apply({ msg: 1, t: Date.now() / 1000, sections: { bags: [{ bag: 0, size: 4, items: [
+    { slot: 1, id: 7721, name: "Mano de Rectitud", count: 1 },
+    { slot: 2, id: 7713, name: "Vara ilusionaria", count: 1 },
+    { slot: 3, id: 7714, name: "Vara de prueba", count: 1 },
+  ] }] } });
+  const call = async (item_id: unknown) => {
+    const r = await ask({ id: 50, method: "tools/call", params: { _meta: MODERN, name: "get_item", arguments: { item_id, timeout_seconds: 0.1 } } }, state);
+    return JSON.parse(r.result.content[0].text);
+  };
+  assert.match((await call("abc")).error, /no item named "abc"/);
+  assert.match((await call("vara")).error, /matches several items/);
+  assert.match((await call(-3)).error, /positive whole number/);
+  assert.match((await call("")).error, /positive whole number/);
+  assert.equal(state.pending.filter((r: any) => r.kind === "item").length, 0);
+  await call("mano de");
+  assert.deepEqual(state.pending.filter((r: any) => r.kind === "item").map((r: any) => r.item), [7721]);
+});
