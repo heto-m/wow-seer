@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.2
+
+- Fixed a short system-wide hitch each time Seer sent data. The server rewrote all 1000 request slot files after every message, and every 30 seconds, which made file indexers and backup tools reread them. It now writes only the slots the addon will read in the next few minutes, about 50 files.
+
 ## 0.6.1
 
 - New integration: Cheap Upgrades. `get_upgrades` lists the best auction house upgrades per slot from its last scan, with price, gain over what you wear and the usual price. `get_prices` also gives the usual price over its last 14 days of scans.
