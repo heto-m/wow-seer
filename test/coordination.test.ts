@@ -5,7 +5,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 import "./lua.js";
-import { startBackground, State } from "../src/server.js";
+import { slotRanges, startBackground, State } from "../src/server.js";
 import { LeaderLock } from "../src/shared.js";
 
 test("one leader, followers forward requests and see its state", async () => {
@@ -106,4 +106,14 @@ test("a leader whose socket file was replaced steps down instead of leading twic
     delete process.env.WOW_DIR;
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("slot writes cover the first slots and a few minutes past the addon's slot", () => {
+  assert.deepEqual(slotRanges({}, 1000, 100), [[1, 1000]]);
+  assert.deepEqual(slotRanges({ slot: 5, last_message: 100 }, 1000, 100), [[1, 35]]);
+  assert.deepEqual(slotRanges({ slot: 391, last_message: 100 }, 1000, 100), [[1, 20], [391, 421]]);
+  assert.deepEqual(slotRanges({ slot: 391, last_message: 100 }, 1000, 700), [[1, 20], [391, 481]]);
+  assert.deepEqual(slotRanges({ slot: 990, last_message: 100 }, 1000, 100), [[1, 20], [990, 1000]]);
+  assert.deepEqual(slotRanges({ slot: 1001, last_message: 100 }, 1000, 100), [[1, 20]]);
+  assert.deepEqual(slotRanges({ slot: 391, last_message: 100 }, 1000, 100 + 3600), [[1, 1000]]);
 });

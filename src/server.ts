@@ -363,6 +363,24 @@ function startWatch(state: State): () => void {
   return () => clearInterval(timer);
 }
 
+const RELOAD_SLOTS = 20;
+const SLOTS_AHEAD = 30;
+const POLL_SECONDS = 10;
+const MAX_WINDOW = 200;
+
+// Every slot written is a file event for indexers and backups, so only the slots the addon can reach soon are
+// rewritten: the first ones (a /reload starts again at slot 1) and a few minutes of polls past its last known slot.
+export function slotRanges(addon: { slot?: number; last_message?: number | null }, slots: number, t: number): [number, number][] {
+  const at = addon.slot;
+  const first = Math.min(RELOAD_SLOTS, slots);
+  if (!at || !addon.last_message) return [[1, slots]];
+  if (at > slots) return [[1, first]];
+  const guess = at + Math.floor(Math.max(0, t - addon.last_message) / POLL_SECONDS);
+  const last = Math.min(slots, guess + SLOTS_AHEAD);
+  if (last - at > MAX_WINDOW) return [[1, slots]];
+  return at <= first + 1 ? [[1, Math.max(first, last)]] : [[1, first], [at, last]];
+}
+
 function startHeartbeat(state: State): () => void {
   let lastWritten = 0;
   let lastKey: string | null = null;
@@ -380,8 +398,8 @@ function startHeartbeat(state: State): () => void {
     const key = JSON.stringify([state.pending, state.got]);
     if (now() - lastWritten < HEARTBEAT_EVERY && key === lastKey) return;
     try {
-      // All slots, not just from the addon's last index: /reload starts it at slot 1 again.
-      game.writeSlots(1, slots, { t: Math.floor(now()), reqs: state.pending, got: state.got });
+      const inbox = { t: Math.floor(now()), reqs: state.pending, got: state.got };
+      for (const [first, last] of slotRanges(state.addon, slots, now())) game.writeSlots(first, last, inbox);
       lastWritten = now();
       lastKey = key;
     } catch (e) {
